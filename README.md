@@ -10,35 +10,59 @@ IPv6 检测：
 curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh -s -- -6
 ```
 
-## 输出示例
+## 输出示例（交互终端带配色；管道/重定向自动切纯文本）
 
 ```
-送中检测 (IPv4)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   Google / Meta 送中检测
+   出口 IPv4 · 2026-12-15 12:47:38
+  ────────────────────────────────────────────────────
 
-  Google/YouTube   正常 (US)
-  Meta/Instagram   正常 (US)
+   ✓  Google / YouTube   正常 · US
+   ✓  Meta / Instagram   正常 · US
 
-结论：Google 与 Meta 均未送中
+  ────────────────────────────────────────────────────
+   ✓  结论：Google 与 Meta 均未送中
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
-送中时显示 `送中 (CN)`，取不到结果时显示 `获取失败`。
+- `✓ 正常 · US`：绿色
+- `✗ 送中 · CN`：红色
+- `! 获取失败 · 连接超时`：黄色，并在后面附上失败原因
+
+## 为什么会「获取失败」？
+
+脚本只做一件事：访问 Google / Meta 的公开页面，读它们对当前出口 IP 的判定字段。显示获取失败只有两类原因：
+
+1. **当前出口到目标页面不通**（最常见）
+   - 若 Meta 已显示 `送中 · CN`，说明出口大概率在中国大陆，此时 `youtube.com` 本身被阻断，Google 必然取不到 → **这是网络本身的结果，不是脚本坏了**。
+   - 常见失败原因会直接显示：`DNS 解析失败` / `无法连接` / `连接超时` / `TLS 握手失败` / `连接被重置` / `代理错误`。
+2. **页面结构变了**：`页面无判定字段 (HTTP 200)`。
+
+自查命令：
+
+```sh
+curl -v -m 10 -o /dev/null https://www.youtube.com/ 2>&1 | tail -5
+```
+
+- 要测 Google 的判定，请在**能访问 Google 的出口**上跑（本机开代理测到的是代理出口，或其海外节点）。
+- 脚本已内置备用页：Google 依次试 `youtube.com/premium` → `youtube.com`；Meta 依次试 `instagram.com/accounts/signup/phone/` → `instagram.com`。
 
 ## 判定原理
 
 | 项目 | 请求地址 | 判定字段 |
 |---|---|---|
-| Google | `https://www.youtube.com/premium` | `"GL":"XX"` |
-| Meta | `https://www.instagram.com/accounts/signup/phone/` | `"country_code":"XX"` |
+| Google | `https://www.youtube.com/premium`、`https://www.youtube.com/` | `"GL":"XX"` |
+| Meta | `https://www.instagram.com/accounts/signup/phone/`、`https://www.instagram.com/` | `"country_code":"XX"` |
 
 - `XX = CN` → 送中；其他两位国家码 → 正常。
 - 结果来自 Google / Meta **自己**对当前出口 IP 的判定，不用第三方 GeoIP（第三方库与两家的实际判定经常不一致）。
-- Meta 主页面取不到时自动换 `https://www.instagram.com/` 重试一次。
 
 ## 无残留
 
-- 纯 `curl | grep | head | cut` 管道，**不写任何文件、不建临时文件、不装包、不写日志、不存 Cookie**。
+- 数据只在 shell 变量与管道里处理，**不写任何文件、不建临时文件、不装包、不写日志、不存 Cookie**。
 - 不依赖任何第三方 API / 外部服务，只访问 Google 与 Meta 自身页面。
-- 脚本本身一行命令拉取即用，跑完即走。
+- 一行命令拉取即用，跑完即走。
 
 ## 参数与退出码
 
@@ -60,5 +84,5 @@ curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-c
 
 - 检测的是**运行环境当前出口 IP**。本机开着 TUN / 代理时，测到的是代理出口，不是本机直连。
 - Meta 有部分边缘节点会偶发打不开，脚本已带备用页；若仍失败可多跑一次。
-- 兼容 POSIX sh（dash / ash / busybox / bash / zsh），唯一依赖是带 `--compressed` 的 `curl`。
+- 兼容 POSIX sh（dash / ash / busybox / bash / zsh），唯一依赖是带 `--compressed` 的 `curl`（macOS 自带、Linux 主流版本均支持）。
 - 可替换 `raw.githubusercontent.com` 为任意 GitHub 镜像域名，脚本内容无需改动。

@@ -18,7 +18,7 @@ CURL_IP='-4'
 
 usage() {
   cat <<'EOF'
-用法: songzhong-check.sh [-6] [-h]
+用法: songzhong-check.sh [-4|-6] [-h]
 
   -4   用 IPv4 检测（默认）
   -6   用 IPv6 检测
@@ -45,37 +45,83 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 127
 fi
 
-# 只在交互终端上色，重定向/管道时输出纯文本
+# 只在交互终端上色；重定向/管道时输出纯文本
 if [ -t 1 ]; then
+  TTY=1
   RED=$(printf '\033[31m')
   GRN=$(printf '\033[32m')
   YEL=$(printf '\033[33m')
+  CYN=$(printf '\033[36m')
   DIM=$(printf '\033[2m')
   BLD=$(printf '\033[1m')
   RST=$(printf '\033[0m')
 else
-  RED=''; GRN=''; YEL=''; DIM=''; BLD=''; RST=''
+  TTY=0
+  RED=''; GRN=''; YEL=''; CYN=''; DIM=''; BLD=''; RST=''
 fi
 
-# Google: YouTube Premium 页面里 "GL":"XX" 即 Google 对当前出口 IP 的国家判定
-get_google() {
-  curl -s --compressed $CURL_IP --connect-timeout 6 -m 12 -A "$UA_CHROME" \
-    'https://www.youtube.com/premium' 2>/dev/null |
-    grep -oE '"GL":"[A-Z]{2}"' | head -n 1 | cut -d'"' -f4
+curl_err_text() {
+  case "$1" in
+    5)  printf '代理错误' ;;
+    6)  printf 'DNS 解析失败' ;;
+    7)  printf '无法连接' ;;
+    28) printf '连接超时' ;;
+    35) printf 'TLS 握手失败' ;;
+    52) printf '空响应' ;;
+    56) printf '连接被重置' ;;
+    60) printf '证书校验失败' ;;
+    *)  printf 'curl 错误 %s' "$1" ;;
+  esac
 }
 
-# Meta: Instagram 注册页里 "country_code":"XX" 即 Meta 对当前出口 IP 的国家判定
-# 主页面取不到时自动换备用页（Meta 个别边缘节点会抽风）
-get_meta() {
-  code=$(curl -s --compressed $CURL_IP --connect-timeout 6 -m 12 -A "$UA_IPHONE" \
-    'https://www.instagram.com/accounts/signup/phone/' 2>/dev/null |
-    grep -oE '"country_code":"[A-Z]{2}"' | head -n 1 | cut -d'"' -f4)
-  if [ -z "$code" ]; then
-    code=$(curl -s --compressed $CURL_IP --connect-timeout 6 -m 12 -A "$UA_IPHONE" \
-      'https://www.instagram.com/' 2>/dev/null |
-      grep -oE '"country_code":"[A-Z]{2}"' | head -n 1 | cut -d'"' -f4)
-  fi
-  printf '%s' "$code"
+# 取页面里的判定字段；先测主页面，取不到自动换备用页
+# 结果写入全局变量（避免子 shell 丢失失败原因）
+GOOGLE_CODE=''; GOOGLE_REASON=''
+fetch_google() {
+  for url in \
+    'https://www.youtube.com/premium' \
+    'https://www.youtube.com/'; do
+    resp=$(curl -s --compressed $CURL_IP --connect-timeout 6 -m 12 -A "$UA_CHROME" \
+      -w '\n__HTTP__%{http_code}' "$url" 2>/dev/null)
+    rc=$?
+    if [ "$rc" != 0 ]; then
+      GOOGLE_REASON=$(curl_err_text "$rc")
+      continue
+    fi
+    http=${resp##*__HTTP__}
+    GOOGLE_CODE=$(printf '%s' "$resp" | grep -oE '"GL":"[A-Z]{2}"' | head -n 1 | cut -d'"' -f4)
+    if [ -n "$GOOGLE_CODE" ]; then
+      GOOGLE_REASON=''
+      return 0
+    fi
+    GOOGLE_REASON="页面无判定字段 (HTTP $http)"
+  done
+  GOOGLE_CODE=''
+  return 1
+}
+
+META_CODE=''; META_REASON=''
+fetch_meta() {
+  for url in \
+    'https://www.instagram.com/accounts/signup/phone/' \
+    'https://www.instagram.com/'; do
+    resp=$(curl -s --compressed $CURL_IP --connect-timeout 6 -m 12 -A "$UA_IPHONE" \
+      -w '\n__HTTP__%{http_code}' "$url" 2>/dev/null)
+    rc=$?
+    if [ "$rc" != 0 ]; then
+      META_REASON=$(curl_err_text "$rc")
+      continue
+    fi
+    http=${resp##*__HTTP__}
+    META_CODE=$(printf '%s' "$resp" | grep -oE '"country_code":"[A-Z]{2}"' | head -n 1 | cut -d'"' -f4)
+    if [ -n "$META_CODE" ]; then
+      META_REASON=''
+      return 0
+    fi
+    META_REASON="页面无判定字段 (HTTP $http)"
+  done
+  META_CODE=''
+  return 1
 }
 
 # 判定：CN=送中；其他两位国家码=正常；空=获取失败
@@ -89,26 +135,39 @@ judge() {
   fi
 }
 
-print_row() {
+print_row_tty() {
   if [ -z "$2" ]; then
-    printf '  %-16s %s获取失败%s\n' "$1" "$YEL" "$RST"
+    if [ -n "$3" ]; then
+      printf '   %s!%s  %-16s  %s获取失败%s %s· %s%s\n' "$YEL" "$RST" "$1" "$YEL" "$RST" "$DIM" "$3" "$RST"
+    else
+      printf '   %s!%s  %-16s  %s获取失败%s\n' "$YEL" "$RST" "$1" "$YEL" "$RST"
+    fi
   elif [ "$2" = 'CN' ]; then
-    printf '  %-16s %s送中%s (%s)\n' "$1" "$RED" "$RST" "$2"
+    printf '   %s✗%s  %-16s  %s送中 · CN%s\n' "$RED" "$RST" "$1" "$RED$BLD" "$RST"
   else
-    printf '  %-16s %s正常%s (%s)\n' "$1" "$GRN" "$RST" "$2"
+    printf '   %s✓%s  %-16s  %s正常 · %s%s\n' "$GRN" "$RST" "$1" "$GRN" "$2" "$RST"
   fi
 }
 
-GOOGLE_CODE=$(get_google)
-META_CODE=$(get_meta)
+print_row_plain() {
+  if [ -z "$2" ]; then
+    if [ -n "$3" ]; then
+      printf '  %-16s 获取失败 (%s)\n' "$1" "$3"
+    else
+      printf '  %-16s 获取失败\n' "$1"
+    fi
+  elif [ "$2" = 'CN' ]; then
+    printf '  %-16s 送中 (CN)\n' "$1"
+  else
+    printf '  %-16s 正常 (%s)\n' "$1" "$2"
+  fi
+}
+
+fetch_google
+fetch_meta
 
 GOOGLE_STATE=$(judge "$GOOGLE_CODE")
 META_STATE=$(judge "$META_CODE")
-
-printf '\n%s送中检测%s %s(%s)%s\n\n' "$BLD" "$RST" "$DIM" "$FAMILY" "$RST"
-print_row 'Google/YouTube' "$GOOGLE_CODE"
-print_row 'Meta/Instagram' "$META_CODE"
-printf '\n'
 
 EXIT=0
 if [ "$GOOGLE_STATE" = 'cn' ] || [ "$META_STATE" = 'cn' ]; then
@@ -117,16 +176,48 @@ elif [ "$GOOGLE_STATE" = 'unknown' ] || [ "$META_STATE" = 'unknown' ]; then
   EXIT=2
 fi
 
+CONCL=''
 if [ "$EXIT" = '1' ]; then
-  MSG=''
-  [ "$GOOGLE_STATE" = 'cn' ] && MSG='Google 送中'
-  [ "$META_STATE" = 'cn' ] && { [ -n "$MSG" ] && MSG="$MSG · "; MSG="${MSG}Meta 送中"; }
-  printf '%s结论：%s%s\n' "$BLD" "$MSG" "$RST"
+  [ "$GOOGLE_STATE" = 'cn' ] && CONCL='Google 送中'
+  [ "$META_STATE" = 'cn' ] && { [ -n "$CONCL" ] && CONCL="$CONCL · "; CONCL="${CONCL}Meta 送中"; }
+  if [ "$GOOGLE_STATE" = 'unknown' ] || [ "$META_STATE" = 'unknown' ]; then
+    CONCL="$CONCL · 另一项获取失败"
+  fi
 elif [ "$EXIT" = '2' ]; then
-  printf '%s结论：%s部分检测失败（网络不通或页面结构变化），未能判定\n' "$BLD" "$RST"
+  CONCL='部分检测失败（网络不通或页面结构变化），未能判定'
 else
-  printf '%s结论：%sGoogle 与 Meta 均未送中\n' "$BLD" "$RST"
+  CONCL='Google 与 Meta 均未送中'
 fi
-printf '\n'
+
+if [ "$TTY" = '1' ]; then
+  NOW=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)
+  HR='━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
+  SUB='────────────────────────────────────────────────────'
+
+  printf '\n  %s%s%s\n' "$CYN$DIM" "$HR" "$RST"
+  printf '   %s%s%s\n' "$BLD" 'Google / Meta 送中检测' "$RST"
+  if [ -n "$NOW" ]; then
+    printf '   %s出口 %s · %s%s\n' "$DIM" "$FAMILY" "$NOW" "$RST"
+  else
+    printf '   %s出口 %s%s\n' "$DIM" "$FAMILY" "$RST"
+  fi
+  printf '  %s%s%s\n\n' "$DIM" "$SUB" "$RST"
+  print_row_tty 'Google / YouTube' "$GOOGLE_CODE" "$GOOGLE_REASON"
+  print_row_tty 'Meta / Instagram' "$META_CODE" "$META_REASON"
+  printf '\n  %s%s%s\n' "$DIM" "$SUB" "$RST"
+  if [ "$EXIT" = '1' ]; then
+    printf '   %s✗%s  %s结论：%s%s\n' "$RED" "$RST" "$BLD" "$CONCL" "$RST"
+  elif [ "$EXIT" = '2' ]; then
+    printf '   %s!%s  %s结论：%s%s\n' "$YEL" "$RST" "$BLD" "$CONCL" "$RST"
+  else
+    printf '   %s✓%s  %s结论：%s%s\n' "$GRN" "$RST" "$BLD" "$CONCL" "$RST"
+  fi
+  printf '  %s%s%s\n\n' "$CYN$DIM" "$HR" "$RST"
+else
+  printf '\n送中检测 (%s)\n\n' "$FAMILY"
+  print_row_plain 'Google / YouTube' "$GOOGLE_CODE" "$GOOGLE_REASON"
+  print_row_plain 'Meta / Instagram' "$META_CODE" "$META_REASON"
+  printf '\n结论：%s\n\n' "$CONCL"
+fi
 
 exit "$EXIT"
