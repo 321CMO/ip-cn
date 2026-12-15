@@ -1,6 +1,14 @@
 # IP-CN · 一行检测 Google / Meta 是否送中
 
 > IP-CN：你的出口 IP，有没有被 Google / Meta 判成 CN？
+>
+> **送中是啥**：IP 在海外，Google 或 Meta 却把你判成中国大陆（CN）。
+>
+> 中招后两家的麻烦不一样：
+>
+> - **Google 送中**：YouTube 会变成没广告（少有的好处），但 Gemini、AI Studio 地区不支持；Google Voice 注册选号过不了；Play 开发者、Ads 广告账户容易因为 IP 和地区对不上被风控。
+> - **Meta 送中**：IG 很多音乐不播放，WhatsApp、IG 注册登录老弹验证码，风控比正常地区严；投 Facebook/Instagram 广告的账户容易被拉去审核，严重的直接封号。
+> - 两家各判各的，可能只中一家。平时用用也就是多点几次验证码；做账号、注册、投广告的，撞上封号就难受了。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh
@@ -25,12 +33,16 @@ curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh -s 
 
   ────────────────────────────────────────────────────
    ✓  结论：Google 与 Meta 均未送中
+   ℹ  Google 送中：YouTube 没广告，但 Gemini、AI Studio 地区不支持，
+                   Google Voice、Play/Ads 容易风控
+   ℹ  Meta 送中：IG 很多音乐不播放，登录老弹验证码，广告账户审核变严、容易封
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
 - `✓ 正常 · US`：绿色
-- `✗ 送中 · CN`：红色
+- `✗ 送中 · CN`：红色加粗
 - `! 获取失败 · 连接超时`：黄色，并在后面附上失败原因
+- `ℹ 送中后果`：平时灰色；哪家中招，哪家那行变黄
 
 ## 为什么会「获取失败」？
 

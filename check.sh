@@ -212,12 +212,23 @@ if [ "$TTY" = '1' ]; then
   else
     printf '   %s✓%s  %s结论：%s%s\n' "$GRN" "$RST" "$BLD" "$CONCL" "$RST"
   fi
+  HARM_G="$DIM"
+  [ "$GOOGLE_STATE" = 'cn' ] && HARM_G="$YEL"
+  HARM_M="$DIM"
+  [ "$META_STATE" = 'cn' ] && HARM_M="$YEL"
+  printf '   %sℹ%s  %sGoogle 送中：YouTube 没广告，但 Gemini、AI Studio 地区不支持，%s\n' "$HARM_G" "$RST" "$HARM_G" "$RST"
+  printf '                   %sGoogle Voice、Play/Ads 容易风控%s\n' "$HARM_G" "$RST"
+  printf '   %sℹ%s  %sMeta 送中：IG 很多音乐不播放，登录老弹验证码，广告账户审核变严、容易封%s\n' "$HARM_M" "$RST" "$HARM_M" "$RST"
   printf '  %s%s%s\n\n' "$CYN$DIM" "$HR" "$RST"
 else
   printf '\n送中检测 (%s)\n\n' "$FAMILY"
   print_row_plain 'Google / YouTube' "$GOOGLE_CODE" "$GOOGLE_REASON"
   print_row_plain 'Meta / Instagram' "$META_CODE" "$META_REASON"
-  printf '\n结论：%s\n\n' "$CONCL"
+  printf '\n结论：%s\n' "$CONCL"
+  printf '送中危害：\n'
+  printf '  Google 送中：YouTube 没广告，但 Gemini、AI Studio 地区不支持，\n'
+  printf '               Google Voice、Play/Ads 容易风控\n'
+  printf '  Meta 送中：IG 很多音乐不播放，登录老弹验证码，广告账户审核变严、容易封\n\n'
 fi
 
 exit "$EXIT"
