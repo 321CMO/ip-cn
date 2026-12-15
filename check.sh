@@ -1,9 +1,9 @@
 #!/bin/sh
-# songzhong-check.sh - 一行检测 Google / Meta 是否"送中"
+# check.sh · IP-CN - 一行检测 Google / Meta 是否"送中"
 #
 # 用法:
-#   curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh -s -- -6
+#   curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh -s -- -6
 #
 # 特性: 仅依赖 POSIX sh + curl；不写任何文件、不留临时文件、不装包、不调第三方服务。
 # 退出码: 0=全部正常  1=至少一项送中  2=有项目获取失败(且无送中)  64=参数错误  127=缺少 curl
@@ -18,15 +18,15 @@ CURL_IP='-4'
 
 usage() {
   cat <<'EOF'
-用法: songzhong-check.sh [-4|-6] [-h]
+用法: check.sh [-4|-6] [-h]
 
   -4   用 IPv4 检测（默认）
   -6   用 IPv6 检测
   -h   显示本帮助
 
 一行运行:
-  curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh
-  curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh -s -- -6
+  curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh -s -- -6
 EOF
 }
 

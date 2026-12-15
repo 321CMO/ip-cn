@@ -1,13 +1,15 @@
-# zhong-check · 一行检测 Google / Meta 是否送中
+# IP-CN · 一行检测 Google / Meta 是否送中
+
+> IP-CN：你的出口 IP，有没有被 Google / Meta 判成 CN？
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh
+curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh
 ```
 
 IPv6 检测：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/321CMO/zhong-check/main/songzhong-check.sh | sh -s -- -6
+curl -fsSL https://raw.githubusercontent.com/321CMO/ip-cn/main/check.sh | sh -s -- -6
 ```
 
 ## 输出示例（交互终端带配色；管道/重定向自动切纯文本）
